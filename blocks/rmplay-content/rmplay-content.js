@@ -587,7 +587,7 @@ function createStatus(text, role) {
  * Reads the authored configuration. A cell with several paragraphs counts as its first one.
  * @param {Element} block The block element
  * @returns {object} Configuration: environment, playlist, tag, title, order, playlistOrder,
- *   bucket, section, items, tagItems, campaign, moreText
+ *   bucket, section, items, tagItems, campaign, moreText, dark
  */
 function getConfig(block) {
   const config = readBlockConfig(block);
@@ -599,8 +599,11 @@ function getConfig(block) {
   // The id, or the number at the end of an RM Play playlist URL
   const playlist = value('playlist');
   const playlistId = (playlist.match(/playlist\/(\d+)/) || playlist.match(/^(\d+)$/) || [])[1] || '';
+  const plain = (key) => value(key).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   // "produccion" or "producción"; anything else is staging
-  const environment = value('entorno').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const environment = plain('entorno');
+  // "Tema | oscuro" (or "dark"); anything else, or no row, is the light theme
+  const theme = plain('tema');
   return {
     environment: ENVIRONMENTS[environment] ? environment : DEFAULT_ENVIRONMENT,
     playlist,
@@ -618,6 +621,7 @@ function getConfig(block) {
     campaign: value('campaign'),
     // readBlockConfig turns "Texto ver más" into "texto-ver-m-s"
     moreText: value('texto-ver-mas') || value('texto-ver-m-s') || DEFAULT_MORE_TEXT,
+    dark: theme === 'oscuro' || theme === 'dark',
   };
 }
 
@@ -666,6 +670,8 @@ async function loadContent(block, config) {
 
 export default function decorate(block) {
   const config = getConfig(block);
+  // Before the loading message, so it already shows in the right theme
+  block.classList.toggle('rmplay-content-dark', config.dark);
   block.replaceChildren(createStatus('Cargando contenido…', 'status'));
 
   // Not awaited on purpose: aem.js keeps the section hidden until decorate() resolves,
